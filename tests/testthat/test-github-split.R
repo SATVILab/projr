@@ -234,9 +234,10 @@ test_that("split files reject damage, unsafe paths, duplicates and excessive tot
     dest_dir,
     api_url,
     token,
-    asset
+    asset,
+    local_name
   ) {
-    file <- file.path(dest_dir, fn)
+    file <- file.path(dest_dir, local_name)
     writeBin(data[[asset$id]], file)
     file
   })
@@ -309,7 +310,7 @@ test_that("a same-length edit during upload cannot complete a split file", {
 test_that("a split archive retries verified parts and joins beside the restore destination", {
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
-  project <- .test_setup_project(git = TRUE, rm_engine = TRUE)
+  project <- .test_setup_project(git = TRUE, rm_engine = TRUE, base_name = "")
   fail <- .test_local_github_releases(
     "published",
     repo = "fixture/destination",

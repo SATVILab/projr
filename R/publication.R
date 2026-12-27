@@ -1309,6 +1309,7 @@
       token = scope$token,
       overwrite = FALSE,
       asset = asset,
+      local_name = "asset",
       max_bytes = size
     )
     checksum <- digest::digest(file = path, algo = "sha256")
