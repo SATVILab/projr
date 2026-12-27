@@ -1,3 +1,5 @@
+# projr 0.28.0
+
 # projr 0.27.0
 
 * Breaking change. Replace `build.scripts` and `dev.scripts` with
