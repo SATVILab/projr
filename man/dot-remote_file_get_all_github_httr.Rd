@@ -13,7 +13,8 @@
   token = NULL,
   overwrite = TRUE,
   asset = NULL,
-  ...
+  ...,
+  local_name = fn
 )
 }
 \arguments{
@@ -33,9 +34,11 @@ Created if it does not exist.}
 
 \item{overwrite}{Logical. If FALSE, existing files are left untouched.}
 
-\item{asset}{An already captured release asset, if available.}
+\item{asset}{Optional asset metadata from an existing release listing.}
 
 \item{...}{Optional transfer arguments for \code{.gh_request()}, such as \code{max_bytes}.}
+
+\item{local_name}{A short name for an asset in a private download directory.}
 }
 \value{
 Character vector of downloaded file paths (invisibly).

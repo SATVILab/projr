@@ -32,6 +32,7 @@ test_that("a build sends its labels and metadata to a Zenodo draft", {
     )
     expect_gt(length(backups), 0L)
     expect_true(all(nchar(basename(dirname(backups))) <= 16L))
+    expect_true(all(nchar(basename(backups)) <= 16L))
     expect_setequal(
       names(zenodo$files[["102"]]),
       c(
@@ -543,7 +544,7 @@ test_that("Zenodo merges retained split files under the publication claim", {
 test_that("a Zenodo retry counts the saved prefix only once", {
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
-  project <- .test_setup_project(git = TRUE, rm_engine = TRUE)
+  project <- .test_setup_project(git = TRUE, rm_engine = TRUE, base_name = "")
   zenodo <- .test_local_zenodo()
   usethis::with_project(project, {
     origin <- withr::local_tempdir()

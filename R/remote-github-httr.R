@@ -658,7 +658,7 @@
 #'   `.auth_get_github_pat_find()` is used.
 #' @param overwrite Logical. If FALSE, existing files are left untouched.
 #'
-#' @param asset An already captured release asset, if available.
+#' @param local_name A short name for an asset in a private download directory.
 #' @param ... Optional transfer arguments for `.gh_request()`, such as `max_bytes`.
 #' @return Character vector of downloaded file paths (invisibly).
 #' @keywords internal
@@ -671,7 +671,8 @@
   token = NULL,
   overwrite = TRUE,
   asset = NULL,
-  ...
+  ...,
+  local_name = fn
 ) {
   .assert_string(fn, TRUE)
   if (!.path_rel_is_safe(fn) || basename(fn) != fn) {
@@ -696,7 +697,7 @@
   if (!is.null(asset$parts)) {
     return(.gh_parts_download(repo, tag, asset, fn, dest_dir, api_url, token))
   }
-  dest_file <- .path_join_remote(dest_dir, fn)
+  dest_file <- .path_join_remote(dest_dir, local_name)
   if (!is.null(asset$zenodo_url)) {
     fs::dir_create(dest_dir)
     return(.zen_download(asset, dest_file))

@@ -401,7 +401,8 @@
       stage,
       api_url = api_url,
       token = token,
-      asset = part
+      asset = part,
+      local_name = "part"
     )
     if (endsWith(part$name, ".path")) {
       if (!file.size(file) || length(path) + file.size(file) > 65535) {

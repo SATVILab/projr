@@ -657,16 +657,18 @@ test_that("directory hashing keeps hidden files, nested paths and file order", {
   withr::local_dir(testthat::test_path("project_structure"))
   root <- withr::local_tempdir()
   fs::dir_create(file.path(root, c("projr", "sub/projr", "sub/excluded")))
+  accented <- "sub/\u00e9.txt"
   files <- c(
     ".hidden",
     "sub/projr/keep",
     "a",
     "sub/.hidden",
-    "sub/\u00e9.txt",
+    accented,
     "projr/drop",
     "sub/excluded/drop"
   )
   fs::file_create(file.path(root, files))
+  writeBin(charToRaw("payload"), file.path(root, accented))
   all_files <- list.files(root, recursive = TRUE, all.files = TRUE)
   filtered <- all_files[!grepl("^(projr|sub/excluded)/", all_files)]
   expect_identical(
@@ -676,6 +678,16 @@ test_that("directory hashing keeps hidden files, nested paths and file order", {
   expect_identical(.hash_dir(root, "1.2.3")$fn, all_files)
   expect_identical(.hash_dir(root, "1.2.3", ".*"), .zero_tbl_get_hash())
   expect_error(.hash_dir(file.path(root, "absent"), "1.2.3"), "must exist")
+
+  testthat::local_mocked_bindings(dir_walk_cpp = function(...) {
+    list(fallback = TRUE)
+  })
+  hashes <- .hash_dir(root, "1.2.3")
+  expect_identical(hashes$fn, all_files)
+  expect_identical(
+    hashes$hash[hashes$fn == accented],
+    unname(.hash_file(file.path(root, accented)))
+  )
 })
 
 test_that("directory hashing follows readable links and skips broken ones", {

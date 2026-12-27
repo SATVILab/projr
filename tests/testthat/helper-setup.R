@@ -53,8 +53,10 @@
 }
 
 .test_setup_project_dir <- function(base_name, env) {
-  # set up directory
-  base_name <- .test_setup_project_basename(base_name)
+  # Leave room for the run ID and manifest hashes on short-path Windows.
+  if (!identical(base_name, "")) {
+    base_name <- .test_setup_project_basename(base_name)
+  }
   path_dir_test <- tempfile(pattern = base_name)
   withr::defer(unlink(path_dir_test, recursive = TRUE), envir = env)
   .dir_create(path_dir_test)
