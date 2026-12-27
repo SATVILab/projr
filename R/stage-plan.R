@@ -421,13 +421,15 @@
   matches <- lapply(seq_along(entries), function(i) {
     path <- as.character(.path_get(path.expand(expanded[[i]])))
     files <- if (glob && !file.exists(path)) Sys.glob(path) else path
-    # fs::is_file() can keep following circular links.
-    present <- file.exists(files)
-    keep <- present
-    keep[present] <- fs::is_file(files[present])
-    if (include_links) {
-      keep[!present] <- fs::link_exists(files[!present])
+    # Windows can report dangling links as present. Recovery needs the link
+    # itself, even when its target is missing or circular.
+    keep <- if (include_links) {
+      fs::link_exists(files)
+    } else {
+      rep(FALSE, length(files))
     }
+    present <- !keep & file.exists(files)
+    keep[present] <- fs::is_file(files[present])
     files <- files[keep]
     if (required && !length(files)) {
       stop(id, ": missing declared file '", entries[[i]], "'.", call. = FALSE)

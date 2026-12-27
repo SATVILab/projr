@@ -195,7 +195,7 @@
   while (grepl("[*?[]", parent)) {
     matches <- Sys.glob(parent)
     for (dir in matches[
-      dir.exists(matches) | (!file.exists(matches) & fs::link_exists(matches))
+      dir.exists(matches) | fs::link_exists(matches)
     ]) {
       paths <- c(paths, expand(dir, suffix))
     }
