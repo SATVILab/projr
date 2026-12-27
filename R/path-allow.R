@@ -193,6 +193,13 @@ projr_path_allow_rm <- function(paths = "*", projects = NULL) {
   fs::path_has_parent(path, dir)
 }
 
+# Test canonical filenames directly before asking fs to rebuild long paths.
+.path_files_within <- function(files, dir) {
+  paths <- fs::path_real(files)
+  root <- fs::path_real(dir)
+  all(startsWith(paths, paste0(root, "/"))) || all(.path_within(paths, root))
+}
+
 # The inputs are resolved absolute paths. Confirm alternate spellings on the
 # filesystem itself because case sensitivity varies by volume.
 .path_within_resolved <- function(path, dir) {

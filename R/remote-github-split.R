@@ -166,7 +166,7 @@
   if (
     any(grepl("[[:cntrl:]]", paths)) ||
       !all(fs::is_file(files, follow = FALSE)) ||
-      !all(.path_within(fs::path_real(files), fs::path_real(dir)))
+      !.path_files_within(files, dir)
   ) {
     stop(
       "Split files must be ordinary files within the selected directory.",

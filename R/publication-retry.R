@@ -303,7 +303,8 @@
   }
   manifests <- .manifest_project_dir()
   .hash_dir_files(manifests, allow_links = FALSE)
-  fs::dir_copy(manifests, file.path(payload, "manifests"))
+  # Keep checksum filenames relative when fs constructs the copy targets.
+  with_dir(payload, fs::dir_copy(manifests, "manifests"))
   .build_publication_artifacts(payload, artifacts, target$commit)
   if (file.exists(.path_join_remote(.path_get(), "CHANGELOG.md"))) {
     .dir_copy_file("CHANGELOG.md", .path_get(), payload)
